@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klafmann Piano Library | 流行鋼琴</title>
+<meta name="description" content="Klafmann 香港台灣流行鋼琴演奏、琴譜及節奏練習">
+<link rel="manifest" href="manifest.json">
+<style>
+body{background:#101010;color:#eee;font:17px system-ui;margin:0 auto;padding:24px;max-width:1100px}
+h1,a{color:#e4c57d}nav{display:flex;gap:16px;flex-wrap:wrap}
+input,button{font:inherit;padding:12px;border-radius:10px;border:1px solid #777;background:#222;color:white}
+input{width:100%;box-sizing:border-box;margin:20px 0}
+#library{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+article{background:#202020;padding:16px;border-radius:12px}
+iframe,img{width:100%;aspect-ratio:16/9;border:0}button{cursor:pointer}img{border-radius:8px}
+</style>
+</head>
+<body>
+<h1>Klafmann Piano Library</h1>
+<p>流行鋼琴・琴譜・練習 | Piano, scores &amp; practice</p>
+<nav>
+<a href="https://klafmann.wordpress.com/">琴譜網站 Scores</a>
+<a href="https://klafmann.github.io/klafmann-rhythm-trainer/">節奏訓練 Rhythm Trainer</a>
+<a href="https://klafmann.wordpress.com/buy-sheet/">購買琴譜 Buy scores</a>
+<a href="https://www.youtube.com/channel/UCdW2N2nkv84l-JVflr8yInw">YouTube</a>
+</nav>
+<input id="q" placeholder="搜尋歌曲 / Search songs" aria-label="搜尋歌曲 / Search songs" disabled>
+<p id="status" role="status">載入曲庫 / Loading library</p>
+<main id="library"></main>
+<button id="more" hidden>更多 Load more</button>
+<script>
+const search = document.querySelector('#q');
+const library = document.querySelector('#library');
+const status = document.querySelector('#status');
+const more = document.querySelector('#more');
+let videos = [];
+let limit = 24;
+
+function render() {
+  const query = search.value.trim().toLowerCase();
+  const found = videos.filter(video => video.title.toLowerCase().includes(query));
+  library.replaceChildren();
+  status.textContent = found.length + ' 首 / videos';
+  for (const video of found.slice(0, limit)) {
+    const card = document.createElement('article');
+    const heading = document.createElement('h2');
+    const thumbnail = document.createElement('img');
+    const play = document.createElement('button');
+    heading.textContent = video.title;
+    thumbnail.src = 'https://i.ytimg.com/vi/' + video.id + '/hqdefault.jpg';
+    thumbnail.alt = '';
+    thumbnail.loading = 'lazy';
+    play.textContent = '▶ 播放 Play';
+    play.onclick = () => {
+      const player = document.createElement('iframe');
+      player.src = 'https://www.youtube-nocookie.com/embed/' + video.id + '?autoplay=1';
+      player.title = video.title;
+      player.allow = 'autoplay; encrypted-media; picture-in-picture';
+      player.allowFullscreen = true;
+      thumbnail.replaceWith(player);
+      play.remove();
+    };
+    card.append(heading, thumbnail, play);
+    library.append(card);
+  }
+  more.hidden = found.length <= limit;
+}
+
+search.oninput = () => { limit = 24; render(); };
+more.onclick = () => { limit += 24; render(); };
+fetch('videos.json').then(response => {
+  if (!response.ok) throw new Error('Library request failed');
+  return response.json();
+}).then(entries => {
+  videos = entries.filter(video => /^[\w-]{11}$/.test(video.id) && typeof video.title === 'string');
+  if (videos.length) {
+    search.disabled = false;
+    render();
+  } else {
+    status.textContent = '曲庫等待首次同步 / Awaiting first sync';
+  }
+}).catch(() => {
+  status.textContent = '曲庫暫未能載入 / Library unavailable';
+});
+</script>
+</body>
+</html>
