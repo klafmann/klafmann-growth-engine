@@ -1,0 +1,54 @@
+name: Daily SEO snapshot
+on:
+  workflow_dispatch:
+    inputs:
+      site_only:
+        description: Deploy the site without accessing YouTube
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 3 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: growth-engine-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: ${{ !inputs.site_only }}
+        with:
+          python-version: '3.12'
+      - name: Fetch public YouTube data
+        if: ${{ !inputs.site_only }}
+        run: python engine.py
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.site_only }}
+        with:
+          name: seo-snapshot
+          path: data/*.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@v4
